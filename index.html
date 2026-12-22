@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Подработка · Демо</title>
+  <script>
+    if (location.protocol === 'https:' && !['localhost','127.0.0.1','[::1]'].includes(location.hostname)) {
+      const sdk = document.createElement('script');
+      sdk.src = 'https://telegram.org/js/telegram-web-app.js?65';
+      sdk.onload = () => window.dispatchEvent(new Event('demo-sdk-loaded'));
+      document.head.appendChild(sdk);
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme:light;
+      --bg:#f4f4fa; --surface:#fff; --ink:#191932; --muted:#60647b; --line:#e4e6ef;
+      --primary:#5741d9; --button:#5741d9; --lav:#eeeaff; --green:#087455; --mint:#e1f7ee;
+      --amber:#875007; --honey:#fff0d6; --blue:#145ca0; --ice:#e1f0ff; --shadow:#22215708;
+      --safe-top:max(env(safe-area-inset-top,0px),var(--tg-content-safe-area-inset-top,0px));
+      --safe-bottom:max(env(safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px));
+    }
+    :root[data-theme=dark] {
+      color-scheme:dark;
+      --bg:#131421; --surface:#202235; --ink:#f4f5ff; --muted:#b7bbd4; --line:#37394e;
+      --primary:#b6abff; --button:#614be1; --lav:#372e59; --green:#79ebbd; --mint:#133e37;
+      --amber:#ffd38b; --honey:#49381e; --blue:#9ed1ff; --ice:#1c3e60; --shadow:#08091727;
+    }
+    [hidden]{display:none!important}
+    * {box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body {background:var(--bg);color:var(--ink);font:16px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;margin:0}
+    p,h1,h2,h3 {margin:0} h1 {font-size:27px;line-height:1.13;letter-spacing:-.9px} h2 {font-size:20px;letter-spacing:-.46px;line-height:1.2}
+    button,select,input {font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+    button {border:none;background:none;padding:0;line-height:1.3}
+    button:active {transform:scale(.986)} :focus-visible {outline:3px solid var(--primary);outline-offset:3px}
+    svg {display:block;width:20px;height:20px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+    #shell {max-width:600px;margin:auto;padding:calc(16px + var(--safe-top)) max(16px,env(safe-area-inset-right,0px)) calc(24px + var(--safe-bottom)) max(16px,env(safe-area-inset-left,0px))}
+    header,.line,.row,.tag,.icon,.back,.text {display:flex;align-items:center}
+    header,.line {justify-content:space-between;gap:8px} header {padding-bottom:16px} .row {gap:9px}
+    .icon {justify-content:center;flex-shrink:0;width:43px;height:43px;border-radius:14px;background:var(--lav);color:var(--primary)}
+    .icon svg {width:23px;height:23px} .icon.store {background:var(--ice);color:var(--blue)}
+    .icon.box {background:var(--honey);color:var(--amber)}
+    header .icon {background:var(--button);color:white;border-radius:12px;width:36px;height:36px}
+    header strong {font-size:19px;letter-spacing:-.6px}
+    .text, .back {font-size:14px;font-weight:600;gap:5px;min-height:42px;color:var(--primary)}
+    header .text {font-weight:500;color:var(--muted);font-size:13px} .text svg {height:16px;width:16px}
+    .notice {display:flex;align-items:center;gap:10px;border-radius:14px;background:var(--lav);padding:11px 14px;color:var(--primary);font-size:13px;line-height:1.38}
+    .notice strong {display:block;font-size:14px} .notice span {color:var(--ink)}
+    nav {display:flex;gap:4px;padding:4px;background:var(--line);border-radius:15px;margin:17px 0}
+    nav button {flex:1;min-height:41px;border-radius:11px;font-weight:600;color:var(--muted);font-size:15px}
+    nav [aria-pressed=true] {background:var(--surface);color:var(--ink);box-shadow:0 2px 6px var(--shadow)}
+    nav b {border-radius:8px;background:var(--button);color:white;font-size:12px;padding:2px 6px;margin-left:4px}
+    .filterGrid {display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    .selectbox {position:relative;min-width:0} .selectbox>span {position:absolute;top:8px;left:13px;color:var(--muted);pointer-events:none;font-size:12px}
+    .selectbox svg {pointer-events:none;position:absolute;right:9px;bottom:13px;width:17px;height:17px;color:var(--muted)}
+    select {appearance:none;-webkit-appearance:none;display:block;width:100%;height:62px;background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:22px 26px 4px 12px;font-size:16px;letter-spacing:-.32px;font-weight:600;text-overflow:ellipsis}
+    .toggle {display:flex;gap:9px;align-items:center;font-size:14px;cursor:pointer;min-height:49px;align-self:start;width:max-content}
+    .toggle input {margin:0;width:35px;height:21px;border-radius:99px;background:#a5a9bd;display:block;appearance:none;-webkit-appearance:none;position:relative}
+    .toggle input::after {position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;content:"";background:white}
+    .toggle input:checked {background:var(--button)} .toggle input:checked::after {left:17px}
+    .list {display:grid;gap:13px}
+    .card,.panel {display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:21px;padding:18px;box-shadow:0 4px 10px var(--shadow)}
+    .card:hover {border-color:var(--primary)}
+    .title {display:flex;gap:12px;align-items:center}
+    .title span {display:block;color:var(--muted);font-size:13px;margin-top:3px}
+    .title strong {font-size:18px;letter-spacing:-.45px;line-height:1.15;display:block}
+    .pay {font-size:26px;font-weight:730;letter-spacing:-.65px;line-height:1.3;margin:14px 0 10px}
+    .pay small {font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0}
+    .facts {display:grid;gap:8px;line-height:1.3;font-size:15px}
+    .facts svg {width:18px;height:18px;color:var(--muted)}
+    .tag {display:inline-flex;font-size:13px;line-height:1.3;font-weight:600;gap:5px;border-radius:8px;background:var(--bg);color:var(--muted);padding:6px 9px}
+    .tag svg {width:15px;height:15px} .instant,.active,.confirmed {color:var(--green);background:var(--mint)}
+    .manual,.pending {color:var(--amber);background:var(--honey)}
+    .bottom {border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+    .more {display:flex;align-items:center;gap:1px;font-size:14px;color:var(--primary);font-weight:600}
+    .more svg {height:17px;width:17px}
+    .panel h1+.muted,.panel h2+p,.panel p+p {margin-top:8px} .panel+.panel,.panel+.list {margin-top:12px}
+    .panel .tag {margin-bottom:13px}
+    .muted,footer {color:var(--muted);font-size:14px}
+    footer {text-align:center;font-size:12px;padding:19px 10px 0;line-height:1.5}
+    .copy {font-size:15px;line-height:1.5}
+    .secondary,.primary {display:block;width:100%;border-radius:15px;font-weight:650;font-size:16px;min-height:52px;padding:13px 10px}
+    .primary {background:var(--button);color:white} .secondary {color:var(--primary);background:var(--lav)}
+    .actions {display:grid;gap:9px;margin-top:16px}
+    .back {margin:7px 0}
+    .result {text-align:center;padding:24px 16px}
+    .result .icon {margin:0 auto 15px;width:63px;height:63px;border-radius:22px}
+    .result svg {width:32px;height:32px}
+    .result h1 {font-size:25px} .result p {font-size:15px;margin-top:9px}
+    .hint {margin:0 0 14px;color:var(--muted);font-size:14px}
+    .empty {padding:30px 18px;text-align:center}
+    .empty button {margin-top:16px}
+    @media(max-width:390px){#shell{padding-left:12px;padding-right:12px}.card,.panel{padding:15px}.selectbox select{padding-left:9px;font-size:14px;padding-right:20px}.selectbox svg{right:6px;width:14px}.selectbox span{left:10px}.more,.tag{font-size:12px}.title strong{font-size:17px}.facts{font-size:14px}}
+    @media(max-width:345px){.filterGrid{grid-template-columns:1fr}.line{flex-wrap:wrap}nav button{font-size:13px}header strong{font-size:17px}}
+    @media(min-width:640px){#shell{padding-top:calc(28px + var(--safe-top))}.card,.panel{padding:22px}.card .pay{font-size:28px}.list{gap:16px}}
+  </style>
+</head>
+<body>
+  <div id="shell">
+    <header>
+      <div class="row"><div id="logo" class="icon"></div><strong>Подработка · Демо</strong></div>
+      <button class="text" data-action="reset" id="reset">Сбросить</button>
+    </header>
+    <div class="notice"><div id="flask"></div><div><strong>Тестовые заказы</strong><span>Реальные отклики не отправляются.</span></div></div>
+    <main id="app" aria-live="polite"></main>
+    <footer id="footer"></footer>
+    <noscript>Для демо нужно включить JavaScript.</noscript>
+  </div>
+  <script>
+    'use strict';
+    const paths = {
+      work:'<rect x="3" y="7" width="18" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12c6 3 12 3 18 0M12 13v3"/>',
+      flask:'<path d="M9 3h6m-5 0v7l-6 8a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-8V3M7 14h10"/>',
+      reset:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',
+      truck:'<path d="M3 17h2m4 0h6M3 14V5h12v12m0-9h3l4 5v4h-1m-6 0h2"/><circle cx="7" cy="17" r="2"/><circle cx="19" cy="17" r="2"/>',
+      store:'<path d="M4 13v8h16v-8M2 9l2-6h16l2 6M2 9a3.3 3.3 0 0 0 6.7 0 3.3 3.3 0 0 0 6.6 0A3.3 3.3 0 0 0 22 9M9 21v-6h6v6"/>',
+      box:'<path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/>',
+      pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.7"/>',
+      date:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 15h2m4 0h2"/>',
+      down:'<path d="m6 9 6 6 6-6"/>',right:'<path d="m9 6 6 6-6 6"/>',left:'<path d="m15 6-6 6 6 6"/>',
+      instant:'<path d="M14 2 4 14h7l-1 8 10-12h-7z"/>',
+      clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+      tick:'<path d="m5 12 4 4L19 6"/>',cross:'<path d="m6 6 12 12M6 18 18 6"/>'
+    };
+    const icon = key => '<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[key]+'</svg>';
+    const el = key => document.getElementById(key);
+    el('logo').innerHTML=icon('work');
+    el('flask').innerHTML=icon('flask');
+    el('reset').insertAdjacentHTML('afterbegin',icon('reset'));
+
+    const cities=['Санкт-Петербург','Москва'];
+    const kinds=['Все виды','Курьер','Сборщик','Упаковщик'];
+    const descriptions=[
+      null,
+      ['truck','Доставить оплаченные заказы из пункта выдачи по адресам в пределах района.','Личный автомобиль, водительское удостоверение и смартфон с навигатором.'],
+      ['store','Собрать товары по списку, проверить сроки годности и передать заказы курьеру.','Внимательность и удобная обувь. Сканер и инструкции выдадут на месте.'],
+      ['box','Упаковать товары в коробки, сверить количество и наклеить этикетки.','Опыт не требуется. На месте предусмотрены инструктаж и перерыв.']
+    ];
+    // Fictional fixtures. Both cities support immediate assignment and approval.
+    const jobs=[
+      [1,0,1,'Курьер на автомобиле','Рядом','Московский','Парк Победы',1,'10:00–16:00',3900,'instant'],
+      [2,0,1,'Курьер на автомобиле','Перекат','Выборгский','Озерки',1,'14:00–20:00',4200,'manual'],
+      [3,0,2,'Сборщик заказов','Свой магазин','Приморский','Пионерская',2,'09:00–17:00',4400,'instant'],
+      [4,0,3,'Упаковщик','Полка','Невский','Елизаровская',2,'12:00–18:00',3300,'manual'],
+      [5,0,1,'Курьер на автомобиле','Рядом','Центральный','Маяковская',3,'08:00–13:00',3200,'closed'],
+      [6,1,1,'Курьер на автомобиле','Перекат','Даниловский','Тульская',1,'09:00–15:00',4300,'instant'],
+      [7,1,2,'Сборщик заказов','Свой магазин','Басманный','Бауманская',1,'12:00–20:00',4800,'manual'],
+      [8,1,3,'Упаковщик','Полка','Гагаринский','Ленинский проспект',2,'11:00–17:00',3700,'instant'],
+      [9,1,1,'Курьер на автомобиле','Рядом','Тверской','Белорусская',3,'08:00–14:00',4100,'closed']
+    ].map(([id,city,kind,title,company,district,metro,day,time,pay,mode])=>({id,city,kind,title,company,district,metro,day,time,pay,mode}));
+    const statuses={
+      instant:['Сразу в работу','instant'],manual:['С одобрением','clock'],closed:['Мест нет','cross'],
+      active:['В работе','tick'],confirmed:['Выход подтверждён','tick'],pending:['На рассмотрении','clock']
+    };
+    const key='demo.jobs.v1';
+    const dayMs=86400000;
+    const moscowDay=()=>Math.floor((Date.now()+3*3600000)/dayMs);
+    const formatter=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
+    const empty=()=>({city:0,kind:0,fast:false,orders:{},day:moscowDay()});
+    let state=empty(),storageOK=true;
+    try {
+      const raw=JSON.parse(localStorage.getItem(key));
+      if(raw){
+        if([0,1].includes(raw.city)) state.city=raw.city;
+        if([0,1,2,3].includes(raw.kind)) state.kind=raw.kind;
+        state.fast=raw.fast===true;
+        if(Number.isInteger(raw.day) && raw.day>0 && raw.day<=moscowDay()) state.day=raw.day;
+        for(const j of jobs) {
+          const status=raw.orders?.[j.id];
+          if(j.mode!=='closed' && (['active','confirmed'].includes(status)||(j.mode==='manual' && status==='pending'))) state.orders[j.id]=status;
+        }
+        if(!Object.keys(state.orders).length)state.day=moscowDay();
+      }
+    } catch { storageOK=false }
+    function save(){
+      try {localStorage.setItem(key,JSON.stringify(state));storageOK=true}
+      catch {storageOK=false}
+    }
+    let view='feed', tab='feed', chosen=null, prev='feed', tg=null, backButton=null;
+    const statusOf=j=>state.orders[j.id]||((state.day+j.day<moscowDay())?'closed':j.mode);
+    const count=()=>Object.keys(state.orders).length;
+    const price=j=>j.pay.toLocaleString('ru-RU')+' ₽';
+    const date=j=>(state.day+j.day===moscowDay()+1?'Завтра, ':'')+formatter.format(new Date((state.day+j.day)*dayMs));
+    const action=(what,label,tone='primary')=>'<button class="'+tone+'" data-action="'+what+'">'+label+'</button>';
+    const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>';
+    const tag=s=>'<span class="tag '+s+'">'+icon(statuses[s][1])+statuses[s][0]+'</span>';
+    function order(j,summary=false){
+      const mode=statusOf(j),symbol=descriptions[j.kind][0];
+      const header='<div class="title"><div class="icon '+symbol+'">'+icon(symbol)+'</div><div><strong>'+j.title+'</strong><span>'+j.company+' · № D0'+j.id+'</span></div></div>';
+      const content=header+'<div class="pay">'+price(j)+' <small>за смену</small></div><div class="facts"><div class="row">'+icon('date')+'<span>'+date(j)+' · '+j.time+'</span></div><div class="row">'+icon('pin')+'<span>'+(tab==='mine'||summary?cities[j.city]+', ':'')+j.district+' район · м. '+j.metro+'</span></div></div>';
+      if(summary)return '<div class="panel">'+tag(mode)+content+'</div>';
+      return '<button class="card" data-action="select" data-id="'+j.id+'">'+content+'<div class="line bottom">'+tag(mode)+'<span class="more">Подробнее'+icon('right')+'</span></div></button>';
+    }
+    function options(key,label,list){
+      return '<label class="selectbox"><span>'+label+'</span><select aria-label="'+label+'" data-filter="'+key+'">'+list.map((name,i)=>'<option value="'+i+'"'+(i===state[key]?' selected':'')+'>'+name+'</option>').join('')+'</select>'+icon('down')+'</label>';
+    }
+    function listings(){
+      const mine=tab==='mine';
+      let html='<nav aria-label="Разделы"><button aria-pressed="'+(!mine)+'" data-action="feed">Найти заказ</button><button aria-pressed="'+mine+'" data-action="mine">Мои заказы'+(count()?'<b>'+count()+'</b>':'')+'</button></nav>';
+      if(!mine)html+='<div class="filterGrid">'+options('city','Город',cities)+options('kind','Вид деятельности',kinds)+'</div><label class="toggle"><input data-filter="fast" type="checkbox" role="switch"'+(state.fast?' checked':'')+'>Только сразу в работу</label>';
+      else html+='<p class="hint">Ваши тестовые заказы во всех городах</p>';
+      const visible=jobs.filter(j=>mine?state.orders[j.id]:j.city===state.city && (!state.kind||j.kind===state.kind) && (!state.fast||statusOf(j)==='instant'));
+      if(visible.length)return html+'<div class="list">'+visible.map(j=>order(j)).join('')+'</div>';
+      return html+'<div class="panel empty"><h2>'+(mine?'Пока нет заказов':'Совпадений нет')+'</h2><p class="muted">'+(mine?'Выберите подработку и подтвердите участие.':'Попробуйте другие условия в этом городе.')+'</p>'+(mine?action('feed','Найти заказ'):action('clear','Снять фильтры'))+'</div>';
+    }
+    function detail(j){
+      const mode=statusOf(j);
+      const copy=(title,body)=>'<div class="panel copy"><h2>'+title+'</h2><p>'+body+'</p></div>';
+      let html=order(j,true);
+      if(mode==='active'||mode==='confirmed')return result(j);
+      if(mode==='pending')return html+copy('Отклик на рассмотрении','В обычном сценарии здесь нужно дождаться решения заказчика. В демо можно сразу проверить одобрение.')+actions(action('approve','Имитировать одобрение'),action(tab,'Вернуться к списку','secondary'));
+      if(mode==='closed')return html+copy('Все места заняты','На эту смену больше не принимают отклики. Выберите другой заказ.')+actions(action('feed','К другим заказам'));
+      return html+copy('Что делать',descriptions[j.kind][1])+copy('Что понадобится',descriptions[j.kind][2])+
+        actions(action('confirm',mode==='instant'?'Взять в работу':'Откликнуться'))+
+        '<footer>'+(mode==='instant'?'После подтверждения заказ сразу перейдёт в работу.':'Назначение будет только после одобрения заказчиком.')+'</footer>';
+    }
+    function confirmation(j){
+      const instant=statusOf(j)==='instant';
+      return '<div class="panel result"><h1>'+(instant?'Взять заказ в работу?':'Подтвердить отклик?')+'</h1><p>'+(instant?'В демо вы сразу получите эту смену.':'В демо заказчик сначала рассмотрит отклик.')+'</p></div>'+
+        order(j,true)+actions(action('submit',instant?'Подтвердить и взять':'Отправить тестовый отклик'),action('cancel','Отмена','secondary'));
+    }
+    function result(j){
+      const status=state.orders[j.id], pending=status==='pending', confirmed=status==='confirmed';
+      const title=pending?'Отклик отправлен':confirmed?'Выход подтверждён':'Заказ в работе';
+      const copy=pending?'Ждём решения заказчика. Место ещё не подтверждено.':
+        confirmed?'Заказ в работе. Вы подтвердили намерение прийти на смену. Фактический выход не отмечен.':
+        'Вы получили тестовую смену. Подтвердите, что планируете прийти. В демо выходить на смену не нужно.';
+      const buttons=[];
+      if(pending)buttons.push(action('approve','Имитировать одобрение'));
+      if(status==='active')buttons.push(action('attendance','Подтвердить выход'));
+      buttons.push(action('mine','Мои заказы',confirmed?'primary':'secondary'));
+      if(confirmed)buttons.push(action('feed','Найти ещё','secondary'));
+      return '<div class="panel result"><div class="icon '+(pending?'pending':'active')+'">'+icon(pending?'clock':'tick')+'</div><h1>'+title+'</h1><p>'+copy+'</p></div>'+
+        order(j,true)+actions(...buttons);
+    }
+    function resetPrompt(){
+      return '<div class="panel result"><h1>Сбросить демо?</h1><p>Удалятся только тестовые заказы и выбранные фильтры на этом устройстве.</p></div>'+
+        actions(action('erase','Сбросить демо'),action('cancel','Отмена','secondary'));
+    }
+    function render(scroll=true){
+      const isList=view==='feed'||view==='mine';
+      const backLabel=view==='reset'||view==='confirm'||view==='result'?'Назад':tab==='mine'?'К моим заказам':'К подборке';
+      let html=isList?'':action('cancel',icon('left')+backLabel,'back');
+      if(isList)html+=listings();
+      else if(view==='detail')html+=detail(chosen);
+      else if(view==='confirm')html+=confirmation(chosen);
+      else if(view==='result')html+=result(chosen);
+      else if(view==='reset')html+=resetPrompt();
+      el('app').innerHTML=html;
+      el('reset').hidden=view==='reset';
+      el('footer').textContent='Время московское. '+(storageOK?'Изменения сохраняются только на этом устройстве.':'Хранилище недоступно. После закрытия результаты могут пропасть.');
+      if(backButton) {try {if(view==='feed')backButton.hide();else backButton.show()} catch {}}
+      if(scroll)window.scrollTo(0,0);
+    }
+    function navigate(page){
+      view=page;
+      if(view==='feed'||view==='mine'){tab=view;chosen=null}
+      render();
+    }
+    function back(){
+      if(view==='reset')navigate(prev);
+      else if(view==='confirm')navigate('detail');
+      else if(view==='detail')navigate(tab);
+      else if(view==='result')navigate('mine');
+      else if(view==='mine')navigate('feed');
+    }
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')back()});
+    document.addEventListener('change',e=>{
+      const key=e.target.dataset.filter;
+      if(view!=='feed'||!['city','kind','fast'].includes(key))return;
+      state[key]=key==='fast'?e.target.checked:Number(e.target.value);
+      save();render(false);
+      document.querySelector('[data-filter="'+key+'"]')?.focus({preventScroll:true});
+    });
+    document.addEventListener('click',e=>{
+      const button=e.target.closest('button[data-action]');
+      if(!button)return;
+      const name=button.dataset.action;
+      if(name==='reset'&&view!=='reset'){prev=view;navigate('reset');return}
+      if(name==='cancel'){back();return}
+      if(view==='reset'){
+        if(name==='erase'){state=empty();save();navigate('feed')}
+        return;
+      }
+      if(name==='feed'||name==='mine'){navigate(name);return}
+      if(name==='clear'){state.kind=0;state.fast=false;save();navigate('feed');return}
+      if(name==='select'){
+        const j=jobs.find(j=>j.id===Number(button.dataset.id));
+        if(j){chosen=j;navigate('detail')}
+        return;
+      }
+      if(!chosen)return;
+      const mode=statusOf(chosen);
+      if(name==='confirm'&&view==='detail'){
+        navigate(mode==='instant'||mode==='manual'?'confirm':'detail');
+      }else if(name==='submit'&&view==='confirm'){
+        if(!['instant','manual'].includes(mode)){navigate('detail');return}
+        state.orders[chosen.id]=mode==='instant'?'active':'pending';
+        save();navigate('result');
+      }else if(name==='approve'&&mode==='pending'&&(view==='detail'||view==='result')){
+        state.orders[chosen.id]='active';save();navigate('result');
+      }else if(name==='attendance'&&mode==='active'&&(view==='detail'||view==='result')){
+        state.orders[chosen.id]='confirmed';save();navigate('result');
+      }
+    });
+    function connectTelegram(){
+      if(tg||!window.Telegram?.WebApp)return;
+      tg=window.Telegram.WebApp;
+      const applyTheme=()=>{document.documentElement.dataset.theme=tg.colorScheme};
+      applyTheme();
+      tg.onEvent('themeChanged',applyTheme);
+      tg.ready();
+      tg.expand();
+      if(tg.isVersionAtLeast('6.1')&&tg.BackButton){
+        backButton=tg.BackButton;
+        backButton.onClick(back);
+        if(view==='feed')backButton.hide();else backButton.show();
+      }
+    }
+    render();
+    window.addEventListener('demo-sdk-loaded',connectTelegram);
+    connectTelegram();
+  </script>
+</body>
+</html>
