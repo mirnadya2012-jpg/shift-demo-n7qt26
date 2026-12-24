@@ -305,6 +305,162 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       'Свой магазин':['#087c72','<path d="M6 9h12l1 11H5L6 9zm3 1V7a3 3 0 0 1 6 0v3m-6 4 2 2 4-4"/>'],
       'Полка':['#4372c5','<path d="M5 6h14v12H5zM9 6v12m5-12v12"/>']
     };
+    // The operator's test link opens a separate, read-only view. No Telegram profile
+    // or session is sent to the catalog. Only a fixed QA fixture can be opened.
+    const launchParam = () => new URLSearchParams(location.search).get('tgWebAppStartParam')
+       || new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')
+       || window.Telegram?.WebApp?.initDataUnsafe?.start_param || '';
+    const isPilotLaunch = () => launchParam()==='trial_n7qt26';
+    const pilotFixtures = [
+      {term:'Тестовый', amount:100, label:'Тестовый заказ', city:'Санкт-Петербург',
+       fingerprint:'8f3543c2058876458e592f4e090544f441b2935c29ab070dfb46c73cf65d3fd5'},
+      {term:'Проверка', amount:222, label:'Проверка заказа', city:'',
+       fingerprint:'cbf02d9fd210c0183b7b8e1bfa17c0567c7777b8fd602156c62c4ce6d4488b8b'}
+    ];
+    const pilotState = {mode:false, rows:[], picked:null, generation:0, state:'loading', partial:false, opened:false};
+    const uid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+    const stamp = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+    const pilotDate = date => stamp.format(new Date(date+'T00:00:00Z'));
+    function pilotTarget(item){
+      if(!item || !uid.test(item.client) || !uid.test(item.order))throw Error('Missing fixture');
+      const target = new URL('https://nm-open.mmtr.ru/contractor/login');
+      target.searchParams.set('returnUrl','/executor/account/catalog/orders/'+item.client+'/'+item.order);
+      return target.href;
+    }
+    async function readPilotJob(source) {
+      const controller = new AbortController();
+      const timeout = setTimeout(()=>controller.abort(),10000);
+      try {
+        const response = await fetch('https://nm-predprod.mmtr.ru/bff/open/search-order/catalog/orders/getPage',{
+          method:'POST', credentials:'omit', cache:'no-store', redirect:'error',
+          referrerPolicy:'no-referrer',signal:controller.signal,headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({pageNum:1,pageSize:1,orderType:'ADDED_DATE_TIME_DESC',filters:{
+            searchFilter:source.term,amountFromFilter:source.amount,amountToFilter:source.amount
+          }})
+        });
+        if(!response.ok)throw Error('Catalog unavailable');
+        const result = await response.json();
+        if(result?.success!==true || result.errorCode)throw Error('Bad catalog response');
+        if(result.totalCount!==1 || result.results?.length!==1)return null;
+        const row = result.results[0];
+        if(!row || !uid.test(row.clientId) || !uid.test(row.orderId) ||
+           !Number.isSafeInteger(row.orderNum) || row.orderNum<=0 || row.orderAmount!==source.amount ||
+           !['CONTRACTOR_SEARCH','PUBLISHED'].includes(row.status) ||
+           !isoDay.test(row.orderWorkStartDate) || !isoDay.test(row.orderWorkEndDate) ||
+           row.orderWorkStartDate!==row.orderWorkEndDate ||
+           !Number.isFinite(Date.parse(row.orderWorkStartDate)) ||
+           Date.parse(row.orderWorkEndDate+'T00:00:00Z') < moscowDay()*dayMs) return null;
+        const identity=[row.clientId,row.orderId,row.orderNum].join(':');
+        const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity));
+        if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==source.fingerprint)return null;
+        // Never render names, contacts, free text, URLs or media from the catalog.
+        return {source,client:row.clientId,order:row.orderId,num:row.orderNum,
+                amount:row.orderAmount,date:row.orderWorkStartDate,checked:Date.now()};
+      } finally {clearTimeout(timeout)}
+    }
+    function pilotCard(item,i,detail=false) {
+      const info='<span class="statusline"><span class="tag manual">'+icon('clock')+
+        'По отклику</span><span class="orderid">№ '+item.num+'</span></span>'+
+        '<span class="title"><span class="mark" style="background:var(--violet)">'+icon('tick')+'</span>'+
+        '<span><strong>'+item.source.label+'</strong><small>'+(item.source.city||'Тестовая площадка')+'</small></span></span>'+
+        '<span class="amount"><span>'+pilotDate(item.date)+'<small>Дата заказа</small></span>'+
+        '<span><b>'+item.amount.toLocaleString('ru-RU')+' ₽</b><small>за заказ</small></span></span>';
+      if(detail)return '<div class="panel summary">'+info+'</div>';
+      return '<button class="card" data-action="pick-test" data-index="'+i+'">'+info+
+        '<span class="more">Выбрать заказ '+icon('right')+'</span></button>';
+    }
+    function showPilot(scroll=true) {
+      const {state:screen,rows,picked,partial,opened}=pilotState;
+      const isDetails=screen==='details';
+      const backBtn=action('test-back',icon('left')+'Все тестовые заказы','back');
+      const retry=action('test-refresh','Обновить список');
+      let html='';
+      if(screen==='loading'){
+        html='<div class="panel empty"><h2>Проверяем заказы…</h2><p>Загружаем данные из Наймикса.</p></div>';
+      } else if(screen==='error' || screen==='gone'){
+        html='<div class="panel empty"><h2>'+(screen==='error'?'Предпрод не отвечает':'Нет доступных тестовых заказов')+'</h2><p>'+
+          (screen==='error'?'Проверьте интернет и доступ к рабочей сети. Затем обновите список.':'Проверенные заказы закрыты или изменились. Пробные отклики не отправлялись.')+'</p>'+retry+'</div>';
+      } else if(isDetails) {
+        html=backBtn+pilotCard(picked,0,true)+
+          '<div class="panel copy"><h2>Как откликнуться</h2><p>Откройте заказ в Наймиксе. Если нужен вход, используйте тестовый номер и выберите «Другие способы» → «СМС».</p>'+
+          '<p>Сверьте номер '+picked.num+' и нажмите «Откликнуться». Подтвердите заявку в кабинете. Решение появится в разделе «Мои заказы».</p></div>'+
+          (opened?'<p class="hint" role="status">Заказ открывается в браузере. В Telegram статус не меняется.</p>':'')+
+          actions(action('test-open','Открыть в Наймиксе '+icon('right')),action('test-copy','Скопировать ссылку','secondary'))+
+          '<p class="hint" id="copy-result" role="status"></p>';
+      } else {
+        const banner=welcome.replace('Тестовые заказы','Заказы с предпрода').replace('Реальные отклики не отправляются.','Отклик и статус — в тестовом кабинете Наймикса.');
+        html='<div class="top">'+banner+'<p class="hint">Только для тестового исполнителя</p></div>'+
+          '<div class="list">'+rows.map((row,i)=>pilotCard(row,i)).join('')+'</div>'+
+          (partial?'<p class="hint">Часть заказов не загрузилась. Список можно обновить.</p>':'');
+      }
+      el('app').innerHTML=html;
+      el('reset').hidden=isDetails||screen==='loading';
+      el('footer').textContent='Используйте только тестовые данные. Автоматическое назначение не гарантировано.';
+      if(backButton)try{isDetails?backButton.show():backButton.hide()}catch{}
+      if(scroll)window.scrollTo(0,0);
+    }
+    async function refreshPilot(){
+      const generation=++pilotState.generation;
+      Object.assign(pilotState,{state:'loading',rows:[],picked:null,opened:false});
+      showPilot();
+      const results=await Promise.allSettled(pilotFixtures.map(readPilotJob));
+      if(generation!==pilotState.generation)return;
+      const rows=results.filter(x=>x.status==='fulfilled'&&x.value).map(x=>x.value);
+      const partial=results.some(x=>x.status==='rejected');
+      Object.assign(pilotState,{rows,partial,state:rows.length?'list':partial?'error':'gone'});
+      showPilot();
+    }
+    function startPilot(){
+      if(pilotState.mode)return;
+      pilotState.mode=true;
+      document.title='Наймикс · Тестовые заказы';
+      document.querySelector('.badge').textContent='Предпрод';
+      el('reset').innerHTML=icon('reset')+'Обновить';
+      el('reset').dataset.action='test-refresh';
+      refreshPilot();
+    }
+    function returnPilot(){
+      if(pilotState.state==='details'){
+        pilotState.state='list';pilotState.picked=null;pilotState.opened=false;showPilot();
+      }
+    }
+    function handlePilot(button) {
+      const name=button.dataset.action;
+      if(name==='test-refresh')return refreshPilot();
+      if(name==='test-back')return returnPilot();
+      if(name==='pick-test' && pilotState.state==='list'){
+        const picked=pilotState.rows[Number(button.dataset.index)];
+        if(!picked)return;
+        if(Date.now()-picked.checked>300000)return refreshPilot();
+        Object.assign(pilotState,{state:'details',picked,opened:false});return showPilot();
+      }
+      if(pilotState.state!=='details'||!pilotState.picked)return;
+      if(Date.now()-pilotState.picked.checked>300000)return refreshPilot();
+      const target=pilotTarget(pilotState.picked);
+      if(name==='test-copy'){
+        const status=el('copy-result');
+        const copyFallback=()=>{
+          status.textContent='Выделите ссылку для копирования';
+          const field=document.createElement('input');field.readOnly=true;field.value=target;
+          field.style.width='100%';field.setAttribute('aria-label','Ссылка на заказ');
+          status.appendChild(field);field.select();
+        };
+        if(!navigator.clipboard?.writeText)return copyFallback();
+        return navigator.clipboard.writeText(target).then(()=>{status.textContent='Ссылка скопирована'},copyFallback);
+      }
+      if(name==='test-open'){
+        const app=tg||window.Telegram?.WebApp;
+        let sent=false;
+        if(app?.platform && app.platform!=='unknown' && typeof app.openLink==='function'){
+          try {app.openLink(target);sent=true}catch{}
+        }
+        if(!sent)window.open(target,'_blank','noopener,noreferrer');
+        pilotState.opened=true;
+        showPilot(false);
+      }
+    }
+
     function order(j,summary=false){
       const mode=statusOf(j),[paint,mark]=marks[j.company];
       const symbol='<span class="mark" style="background:'+paint+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+mark+'</svg></span>';
@@ -385,6 +541,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       render();
     }
     function back(){
+      if(pilotState.mode)return returnPilot();
       if(view==='reset')navigate(prev);
       else if(view==='confirm')navigate('detail');
       else if(view==='detail')navigate(tab);
@@ -402,6 +559,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     document.addEventListener('click',e=>{
       const button=e.target.closest('button[data-action]');
       if(!button)return;
+      if(pilotState.mode)return handlePilot(button);
       const name=button.dataset.action;
       if(name==='reset'&&view!=='reset'){prev=view;navigate('reset');return}
       if(name==='cancel'){back();return}
@@ -433,6 +591,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     function connectTelegram(){
       if(tg||!window.Telegram?.WebApp)return;
       tg=window.Telegram.WebApp;
+      if(isPilotLaunch())startPilot();
       if(tg.platform==='unknown')return;
       const applyTheme=()=>{
         const dark=tg.colorScheme==='dark';
@@ -451,11 +610,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(tg.isVersionAtLeast('6.1')&&tg.BackButton){
         backButton=tg.BackButton;
         backButton.onClick(back);
-        if(view==='feed')backButton.hide();else backButton.show();
+        if(pilotState.mode){if(pilotState.picked)backButton.show();else backButton.hide()}
+        else if(view==='feed')backButton.hide();else backButton.show();
       }
     }
     if(window.matchMedia?.('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';
-    render();
+    if(isPilotLaunch())startPilot();else render();
     window.addEventListener('demo-sdk-loaded',connectTelegram);
     connectTelegram();
   </script>
