@@ -310,7 +310,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const launchParam = () => new URLSearchParams(location.search).get('tgWebAppStartParam')
        || new URLSearchParams(location.hash.slice(1)).get('tgWebAppStartParam')
        || window.Telegram?.WebApp?.initDataUnsafe?.start_param || '';
-    const isPilotLaunch = () => launchParam()==='trial_n7qt26';
+    const isAutoTrial = () => launchParam()==='auto_n7qt26';
+    const isPilotLaunch = () => isAutoTrial() || launchParam()==='trial_n7qt26';
+    const autoFixture = {term:'N7QT26',amount:100,label:'Тестовый заказ',city:'Без выхода и выплат',auto:true,
+      fingerprint:'f89ac294924749ea976146a5721ad292f6e2db4ffff47e1bfcf38a9d17b5ae38'};
     const pilotFixtures = [
       {term:'Тестовый', amount:100, label:'Тестовый заказ', city:'Санкт-Петербург',
        fingerprint:'8f3543c2058876458e592f4e090544f441b2935c29ab070dfb46c73cf65d3fd5'},
@@ -346,7 +349,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const row = result.results[0];
         if(!row || !uid.test(row.clientId) || !uid.test(row.orderId) ||
            !Number.isSafeInteger(row.orderNum) || row.orderNum<=0 || row.orderAmount!==source.amount ||
-           !['CONTRACTOR_SEARCH','PUBLISHED'].includes(row.status) ||
+           !(source.auto ? row.status==='PUBLISHED' : ['CONTRACTOR_SEARCH','PUBLISHED'].includes(row.status)) ||
            !isoDay.test(row.orderWorkStartDate) || !isoDay.test(row.orderWorkEndDate) ||
            row.orderWorkStartDate!==row.orderWorkEndDate ||
            !Number.isFinite(Date.parse(row.orderWorkStartDate)) ||
@@ -361,7 +364,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     function pilotCard(item,i,detail=false) {
       const info='<span class="statusline"><span class="tag manual">'+icon('clock')+
-        'По отклику</span><span class="orderid">№ '+item.num+'</span></span>'+
+        (item.source.auto?'Автоодобрение':'По отклику')+'</span><span class="orderid">№ '+item.num+'</span></span>'+
         '<span class="title"><span class="mark" style="background:var(--violet)">'+icon('tick')+'</span>'+
         '<span><strong>'+item.source.label+'</strong><small>'+(item.source.city||'Тестовая площадка')+'</small></span></span>'+
         '<span class="amount"><span>'+pilotDate(item.date)+'<small>Дата заказа</small></span>'+
@@ -384,7 +387,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       } else if(isDetails) {
         html=backBtn+pilotCard(picked,0,true)+
           '<div class="panel copy"><h2>Как откликнуться</h2><p>Откройте заказ в Наймиксе. Если нужен вход, используйте тестовый номер и выберите «Другие способы» → «СМС».</p>'+
-          '<p>Сверьте номер '+picked.num+' и нажмите «Откликнуться». Подтвердите заявку в кабинете. Решение появится в разделе «Мои заказы».</p></div>'+
+          '<p>Сверьте номер '+picked.num+' и нажмите «Откликнуться». Подтвердите заявку в кабинете.</p>'+
+          (picked.source.auto?'<p>Откройте «Мои заказы». Если появится «Вам предлагают подписать договор», проверьте, что вошли в тестовый профиль. После подписания на стенде проверьте статус «В работе».</p>':'<p>Решение появится в разделе «Мои заказы».</p>')+'</div>'+
           (opened?'<p class="hint" role="status">Заказ открывается в браузере. В Telegram статус не меняется.</p>':'')+
           actions(action('test-open','Открыть в Наймиксе '+icon('right')),action('test-copy','Скопировать ссылку','secondary'))+
           '<p class="hint" id="copy-result" role="status"></p>';
@@ -404,7 +408,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const generation=++pilotState.generation;
       Object.assign(pilotState,{state:'loading',rows:[],picked:null,opened:false});
       showPilot();
-      const results=await Promise.allSettled(pilotFixtures.map(readPilotJob));
+      const results=await Promise.allSettled((isAutoTrial()?[autoFixture]:pilotFixtures).map(readPilotJob));
       if(generation!==pilotState.generation)return;
       const rows=results.filter(x=>x.status==='fulfilled'&&x.value).map(x=>x.value);
       const partial=results.some(x=>x.status==='rejected');
